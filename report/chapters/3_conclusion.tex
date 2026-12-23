@@ -1,0 +1,11 @@
+\chapter{Conclusion}
+\label{ch:conclusion}
+
+Across all five steps, early-stage (\texttt{T2N0M0}) primary tongue tumor \texttt{AD2881} displays a moderately rearranged, near-diploid genome ($\psi = \facetsPloidy$) sampled at relatively low tumor purity ($p = \facetsPurity$). Only \facetsFga\ of the autosomes are affected by copy-number changes, dominated by recurrent squamous-cell gains on \texttt{chr3q}, \texttt{chr5p}, and \texttt{chr8q}, and focal 5-copy amplifications on \texttt{chr17} and \texttt{chr12p12.3}. Integrating SV and CNV results links the \texttt{Manta} translocation \texttt{chr12:16.75~Mb / chr8:49.04~Mb} directly to the \texttt{chr12p12.3} amplicon and \texttt{chr8q11} gain, while both SV callers independently confirm a balanced $126.2$~kb somatic inversion on \texttt{chr1p36.11}.
+
+Three practical takeaways stand out from critically evaluating the outputs:
+\begin{enumerate}
+    \item \textbf{SV caller reconciliation and visual QC are mandatory}: \texttt{DELLY} and \texttt{Manta} initially appeared to have zero \texttt{PASS} overlap solely because \texttt{Manta} encodes inversions as VCF~4.2 \texttt{BND} records and applies strict \texttt{MaxDepth} filtering. Conversely, paired read inspection in \texttt{Wally} caught false-positive ``somatic'' deletions that were clearly present in the matched normal BAM.
+    \item \textbf{Joint depth/BAF modeling handles normal dilution, except on male sex chromosomes}: \texttt{FACETS} reliably resolved segmental gains and 5-copy amplicons despite $70\%$ normal-tissue dilution, though haploid \texttt{chrX} in this male patient produced an artificial \texttt{HOMDEL} call requiring manual sex-chromosome interpretation.
+    \item \textbf{Low purity limits bulk subclonal resolution}: Correcting SNVs for local copy state prevented amplified mutations from forming spurious clusters in \texttt{PyClone-VI}, yielding one dominant clonal population ($\clonalityNumSnvs$ SNVs, $\text{CP} \approx \clonalityTrunkCcf$). Resolving finer subclonal branching in a $30\%$-purity biopsy would require deeper targeted sequencing or multi-region sampling.
+\end{enumerate}

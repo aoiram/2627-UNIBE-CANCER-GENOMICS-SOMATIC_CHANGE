@@ -16,24 +16,26 @@
     \end{flushright}
 \end{minipage}
 
-\vspace{7cm}
+\vspace{4.8cm}
 
 \begin{center}
 
-{\Huge \bfseries \docTitle}
+{\Huge \bfseries \docTitle\par}
 
-  \ifthenelse{\isempty{\docSubtitle}}%
-        {empty}%empty
-    {\Large \docSubtitle}%not empty
+\ifthenelse{\isempty{\docSubtitle}}%
+    {}%
+    {\par\vspace{0.4cm}{\Large \docSubtitle}\par}
 \end{center}
     
-\vspace{5cm}
+\vspace{2.8cm}
 
 \normalsize
 \begin{center}
     \begin{tabular}{r@{\hskip 13mm}l}
         \textbf{Student} & \docAuthor \\[0.1cm]
-        \textbf{Study programm} & \docOrient \\[0.1cm]
+        \textbf{Course} & \docCourse \\[0.1cm]
+        \textbf{Lecturer} & \docLecturer \\[0.1cm]
+        \textbf{Study program} & \docOrient \\[0.1cm]
         \textbf{Academic year} & \docAcademicYears \\[0.1cm]
     \end{tabular}
 \end{center}

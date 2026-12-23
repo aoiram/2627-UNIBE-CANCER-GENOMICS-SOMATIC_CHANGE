@@ -1,67 +1,26 @@
 \chapter{Introduction}
 \label{ch:intro}
 
+\section{Background}
 
-\section{Demo}
+Healthy human somatic cells are diploid ($2N = 46$) \cite{Tjio1956}, whereas cancer genomes often acquire structural rearrangements and aneuploidy \cite{Albertson2003}. Somatic genome alterations above the point-mutation scale fall into two main groups:
+\begin{itemize}
+    \item \textbf{Structural variants (SVs)} are rearrangements larger than $50$~bp, including deletions (\texttt{DEL}), duplications (\texttt{DUP}), inversions (\texttt{INV}), insertions (\texttt{INS}), and interchromosomal translocations or breakends (\texttt{BND}) \cite{Baker2012}. In short-read whole-genome sequencing (WGS), SVs are detected locally from discordant read pairs (abnormal insert size or read orientation) and split reads mapping across two genomic positions \cite{Rausch2012, Chen2016}.
+    \item \textbf{Copy-number variants (CNVs)} change segment dosage across kilobase to chromosome-arm scales. They are measured using two continuous signals: the tumor/normal read-depth ratio ($\text{Log}_2\text{R}$) and the B-allele frequency ($\text{BAF}$ or log-odds ratio $\text{logOR}$) at germline heterozygous SNPs \cite{Shen2016}.
+\end{itemize}
 
-\subsection{2 column}
+Interpreting bulk tumor sequencing requires accounting for three confounders. First, \textbf{ploidy} defines the baseline chromosome copy state; mistaking a tetraploid ($4N$) tumor for diploid ($2N$) invalidates downstream copy-number calls. Second, \textbf{tumor purity} ($p$, the fraction of tumor DNA in the biopsy) reflects normal stromal and immune cell admixture \cite{Lan2015}, which dilutes $\text{Log}_2\text{R}$ toward $0$ and pulls $\text{BAF}$ toward $0.5$. Using $\text{BAF}$ alongside read depth is also required to detect copy-neutral loss of heterozygosity (CN-LOH, genotype $AA$ or $BB$), where total copy number stays at $2$ ($\text{Log}_2\text{R} \approx 0$). Third, \textbf{intratumoral heterogeneity} arises as tumors evolve competing subclones \cite{Caldas2012, Yates2012}; raw mutation variant allele frequencies ($\text{VAF}$) must be corrected for both purity and local copy number to estimate the Cancer Cell Fraction ($\text{CCF}$) carrying each mutation \cite{Gillis2020}.
 
-\begin{multicols}{2}
-[
-    All human things are subject to decay. And when fate summons, Monarchs must obey.
-]
+\section{Dataset and Goals}
 
-    \blindtext
+We analyze paired recalibrated WGS BAM alignments (\texttt{GRCh38}, \texttt{Homo\_sapiens\_assembly38.fasta}) from an early-stage (\texttt{T2N0M0}) male tongue squamous cell carcinoma patient (ENA accession \texttt{ERP147586}) \cite{ERP147586}:
+\begin{itemize}
+    \item \textbf{\texttt{AD2881}}: primary tongue tumor tissue.
+    \item \textbf{\texttt{AD2882}}: paired adjacent normal tongue tissue.
+\end{itemize}
 
-    \blindtext
-\end{multicols}
+The analysis runs in five steps: (1)~somatic SV calling with \texttt{DELLY}, (2)~somatic SV calling with \texttt{Manta}, (3)~caller comparison and read-level breakpoint inspection with \texttt{Wally}/\texttt{IGV}, (4)~purity, ploidy, and allele-specific CNV estimation with \texttt{FACETS}, and (5)~clonal heterogeneity modeling with \texttt{PyClone-VI} (bonus step).
 
-\subsection{Code listing}
+\section{Execution and Code Versioning}
 
-\begin{lstlisting}[language=bash]
-[mamos@binfservas31 mamos]$ apptainer exec /containers/apptainer/subread_2.0.6.sif featureCounts -v
-\end{lstlisting}
-
-\begin{lstlisting}
-    featureCounts v2.0.6
-\end{lstlisting}
-
-\subsection{Table and footnote}
-
-\begin{longtable}[c]{|l|l|l|l|}
-    \hline
-    Software & Version & Module or container & Container path\footnotemark{} \\
-    \hline
-    \endfirsthead
-
-    \hline
-    Software & Version & Module or container & Container path\footnotemark[\value{footnote}]{} \\
-    \hline
-    \endhead
-
-    \multicolumn{4}{r}{\small \it The table continues on the next page} \\
-    \normalsize
-    \endfoot
-    \hline
-    \caption{Table of used software and versions}
-    \endlastfoot
-
-    FastQC & 0.11.9-Java-11 & Module &  -\\
-    FastQC & 0.11.9-Java-11 & Module &  -\\
-    fastp & 0.23.4-GCC-10.3.0 & Module &  -\\
-    featureCounts & 2.0.6 & Container &  \lstinline!subread_2.0.6.sif! \\
-    samtools & 1.20 & Container &  \lstinline!hisat2_samtools_408dfd02f175cd88.sif!\\
-    hisat2 & 2.2.1 & Container &  \lstinline!hisat2_samtools_408dfd02f175cd88.sif!
-
-    \footnotetext{On the cluster, all the path mentioned are located in /containers/apptainer/}
-    \label{table:softwaresVersions}
-\end{longtable}
-
-\subsection{Figure}
-
-\begin{figure}[h]
-    \centering
-    \includegraphics[width=1\linewidth]{figures/go_summary.png}
-    \caption{Enrichement map from overrepresentation analysis}
-    \label{fig:goSummary}
-\end{figure}
+All computations were executed on the University of Bern IBU SLURM cluster (\texttt{pibu\_el8} partition) using \texttt{Apptainer} containers (\texttt{DELLY v2.8.2}, \texttt{Manta 1.6.0}, \texttt{Wally v0.9.2}, \texttt{FACETS 0.6.0} / \texttt{facetsSuite 1.0} on \texttt{R 3.6.1}, \texttt{SAMtools 1.19}, \texttt{BCFtools 1.20} \cite{Danecek2021}, and \texttt{PyClone-VI 0.1.6}). All pipeline configuration files, SLURM submission scripts, and R/Python analysis scripts are documented and version-controlled on GitHub \cite{GitHub}: \href{https://github.com/aoiram/2627-UNIBE-CANCER-GENOMICS-SOMATIC_CHANGE}{https://github.com/aoiram/2627-UNIBE-CANCER-GENOMICS-SOMATIC\_CHANGE}.
