@@ -5,196 +5,193 @@
 
 \subsection{Methodology}
 
-We ran \texttt{delly sr} \cite{Rausch2012} jointly on the primary tumor (\texttt{AD2881}) and matched normal (\texttt{AD2882}) BAM alignments against \texttt{GRCh38} to detect structural variants from discordant paired-end insert sizes, abnormal mate orientations, and split-read alignments. Using the tumor/control sample map, we applied \texttt{delly filter -f somatic -p} to retain \texttt{PASS} somatic calls and indexed the output VCF with \texttt{BCFtools} \cite{Danecek2021}.
+DELLY \cite{Rausch2012} was run on the tumor and normal BAM files together. We then applied the somatic filter of DELLY to keep only PASS calls that are supported in the tumor but not in the normal.
 
 \subsection{Results}
 
-\begin{sloppypar}
-\texttt{DELLY} detected \dellyAllTotal\ raw somatic candidates, of which \dellyPassTotal\ passed somatic filtering: $4$ deletions (\texttt{DEL}), $2$ inversions (\texttt{INV}), and $2$ interchromosomal breakends (\texttt{BND}). The strongest calls with zero alternate reads in the matched normal BAM are a $126.1$~kb inversion on \texttt{chr1p36.11} (\texttt{chr1:25,283,643--25,409,778}, $8$ tumor paired-end reads), a $95.6$~kb deletion on \texttt{chr1q42.13} (\texttt{chr1:227,894,537--227,990,142}, $2$ paired-end and $5$ split reads, spanning the \emph{WNT9A} gene), and a $1.95$~Mb inversion on \texttt{chr9q21} ($9$ paired-end reads). Two other \texttt{PASS} calls look questionable directly from the VCF annotations: a $326$~bp deletion at \texttt{chr18:75.86~Mb} still has $3$ alternate reads in the normal BAM, and one breakend maps to an unplaced contig (\texttt{chr4\_GL000008v2\_random}).
-\end{sloppypar}
+DELLY found \dellyAllTotal\ candidates, and \dellyPassTotal\ of them passed the somatic filter (4 deletions, 2 inversions and 2 translocations). The best supported calls are an inversion of about 126~kb on chr1p36, a 96~kb deletion on chr1q42 and a 2~Mb inversion on chr9. Two calls already looked suspicious: a small deletion on chr18 that also has supporting reads in the normal, and a breakend located on an unplaced contig.
 
 \section{Somatic SV Calling with Manta}
 
 \subsection{Methodology}
 
-We configured paired tumor-normal calling with \texttt{configManta.py} and ran local breakend graph assembly on $6$ CPU cores via \texttt{runWorkflow.py -m local -j 6} \cite{Chen2016}. To avoid running local assembly across the $>3,000$ unplaced and decoy contigs of \texttt{GRCh38}, calling was restricted to primary chromosomes (\texttt{chr1--22, chrX, chrY}) with \texttt{--callRegions}, and \texttt{PASS} variants were extracted from \texttt{somaticSV.vcf.gz}.
+Manta \cite{Chen2016} was run in tumor/normal mode. We restricted the calling to the main chromosomes (chr1--22, X and Y) to avoid wasting time on the thousands of small extra contigs of GRCh38.
 
 \subsection{Results}
 
-\texttt{Manta} evaluated \mantaAllTotal\ raw candidates and emitted $17$ \texttt{PASS} VCF lines. Because \texttt{Manta} outputs two reciprocal breakend lines (\texttt{MATEID}) per breakend junction, these $17$ lines correspond to \mantaPassTotal\ distinct somatic rearrangements: $5$ interchromosomal translocations (\texttt{BND}), $2$ intrachromosomal inversions encoded in VCF~4.2 \texttt{5to5} breakend format (\texttt{[chr:pos[REF}), $2$ short tandem duplications (\texttt{DUP}, $54$~bp and $87$~bp), and $1$ deletion (\texttt{DEL}, $55$~bp). Its highest-scoring events are the $126.2$~kb \texttt{chr1p36.11} inversion (\texttt{SOMATICSCORE = 49}, $7$ tumor paired-end reads, $0$ normal) and two split-read-resolved translocations: \texttt{chr19:4.51~Mb} / \texttt{chr3:87.56~Mb} (\texttt{SOMATICSCORE = 44}, $3$~PE + $5$~SR, $0$ normal) and \texttt{chr12:16.75~Mb} / \texttt{chr8:49.04~Mb} (\texttt{SOMATICSCORE = 40}, $4$~PE + $5$~SR, $0$ normal).
+Manta reported 17 PASS lines. Since Manta writes each translocation as two lines (one per side), this corresponds to \mantaPassTotal\ events: 5 translocations, 2 inversions, 2 small duplications and 1 small deletion. The two inversions are written in breakend (BND) format instead of INV, which matters for the comparison in the next step. The strongest calls are the same chr1 inversion as in DELLY and a translocation between chr12 and chr8.
 
 \section{Caller Comparison and Breakpoint Visualization}
 
 \subsection{Methodology}
 
-We compared \texttt{DELLY} and \texttt{Manta} \texttt{PASS} calls ($\ge 50$~bp) in R by collapsing reciprocal \texttt{MATEID} records, normalizing VCF~4.2 same-strand intrachromosomal breakends (\texttt{[p[s} and \texttt{s]p]}) to \texttt{INV}, and matching calls of identical SV class whose two breakpoints fell within $\pm 500$~bp. Candidate windows ($\pm 1$~kb) were rendered for paired tumor and normal BAMs using \texttt{wally region -c -p} \cite{Wally} (alongside \texttt{IGV} BED tracks \cite{Robinson2011}) to inspect soft-clipped split reads (\texttt{-c}) and discordant mate pairs (\texttt{-p}).
+We compared the PASS calls of both tools in R. Two calls were considered the same if they had the same type and both breakpoints within 500~bp. Before that, the Manta inversions written as breakends were converted to INV. We then looked at the best candidates in the tumor and normal BAM files with Wally \cite{Wally} and IGV \cite{Robinson2011}.
 
 \subsection{Results}
 
-Table~\ref{tab:sv_summary} summarizes the concordance across normalized SV classes. Between the two \texttt{PASS} callsets, \consensusSvTotal\ somatic rearrangement matched directly: the $126.2$~kb inversion on \texttt{chr1p36.11} (\topSvOneLocus, with breakpoints differing by $17$~bp and $71$~bp). Checking \texttt{Manta}'s pre-filter \texttt{somaticSV.vcf.gz} explains why overlap at the \texttt{PASS} level is low: \texttt{Manta} also detected three additional \texttt{DELLY} \texttt{PASS} calls at the exact same coordinates, namely the $95.6$~kb \texttt{chr1q42.13} \emph{WNT9A} deletion (\texttt{SOMATICSCORE = 41}), the pericentromeric \texttt{chr21/chr22} breakend (\texttt{SOMATICSCORE = 59}), and the $1.95$~Mb \texttt{chr9} inversion (\texttt{SOMATICSCORE = 13}), but filtered out the first two under \texttt{MaxDepth} and the third under \texttt{MinSomaticScore}.
+Only \consensusSvTotal\ event is found by both tools at the PASS level: the chr1 inversion (Table~\ref{tab:sv_summary}). This low overlap is partly caused by filtering. In the unfiltered Manta output, the chr1 deletion and the chr9 inversion found by DELLY were also present, but Manta removed them with its \texttt{MaxDepth} and \texttt{MinSomaticScore} filters.
 
 \begin{table}[H]
     \centering
     \small
     \begin{tabular}{lrrrrr}
         \toprule
-        \textbf{Normalized SV Class} & \textbf{DELLY} & \textbf{Manta} & \textbf{Consensus} & \textbf{DELLY only} & \textbf{Manta only} \\
+        \textbf{SV type} & \textbf{DELLY} & \textbf{Manta} & \textbf{Both} & \textbf{DELLY only} & \textbf{Manta only} \\
         \midrule
-        Deletions (\texttt{DEL})         & \svDelDelly & \svDelManta & \svDelConsensus & 4 & 1 \\
-        Duplications (\texttt{DUP})      & \svDupDelly & \svDupManta & \svDupConsensus & 0 & 2 \\
-        Inversions (\texttt{INV})\textsuperscript{*} & \svInvDelly & \svInvManta & \svInvConsensus & 1 & 1 \\
-        Translocations (\texttt{BND})    & \svBndDelly & \svBndManta & \svBndConsensus & 2 & 5 \\
-        Insertions (\texttt{INS})        & \svInsDelly & \svInsManta & \svInsConsensus & 0 & 0 \\
+        Deletions (DEL)         & \svDelDelly & \svDelManta & \svDelConsensus & 4 & 1 \\
+        Duplications (DUP)      & \svDupDelly & \svDupManta & \svDupConsensus & 0 & 2 \\
+        Inversions (INV)\textsuperscript{*} & \svInvDelly & \svInvManta & \svInvConsensus & 1 & 1 \\
+        Translocations (BND)    & \svBndDelly & \svBndManta & \svBndConsensus & 2 & 5 \\
+        Insertions (INS)        & \svInsDelly & \svInsManta & \svInsConsensus & 0 & 0 \\
         \midrule
-        \textbf{Total}                   & \textbf{\dellyPassTotal} & \textbf{\mantaPassTotal} & \textbf{\consensusSvTotal} & \textbf{\dellyOnlyTotal} & \textbf{\mantaOnlyTotal} \\
+        \textbf{Total}          & \textbf{\dellyPassTotal} & \textbf{\mantaPassTotal} & \textbf{\consensusSvTotal} & \textbf{\dellyOnlyTotal} & \textbf{\mantaOnlyTotal} \\
         \bottomrule
     \end{tabular}
-    \caption[Comparison of PASS somatic SVs between DELLY and Manta.]{Comparison of \texttt{PASS} somatic SVs ($\ge 50$~bp, $\pm 500$~bp tolerance). \textsuperscript{*}Includes \texttt{Manta} intrachromosomal inversions emitted as VCF~4.2 \texttt{5to5} \texttt{BND} records.}
+    \caption[Comparison of PASS somatic SVs between DELLY and Manta.]{Comparison of PASS somatic SVs between DELLY and Manta. \textsuperscript{*}Includes the Manta inversions written as breakends.}
     \label{tab:sv_summary}
 \end{table}
 
 \begin{figure}[H]
     \centering
-    \pipelinefig[0.98\linewidth]{AD2881__AD2882.sv_caller_comparison.png}{03_sv_comparison/AD2881__AD2882.sv_caller_comparison.png}{Normalized PASS somatic SV counts by class and intrachromosomal length distribution.}
-    \caption{Comparison of \texttt{DELLY} and \texttt{Manta} \texttt{PASS} somatic SV calls across normalized SV classes (A) and $\log_{10}$ intrachromosomal SV length (B).}
+    \pipelinefig[0.98\linewidth]{AD2881__AD2882.sv_caller_comparison.png}{03_sv_comparison/AD2881__AD2882.sv_caller_comparison.png}{PASS somatic SV counts per type and SV size.}
+    \caption{Number of PASS SVs per type for each caller (A) and size of the intrachromosomal SVs (B).}
     \label{fig:sv_comparison}
 \end{figure}
 
-Figure~\ref{fig:sv_comparison} compares both callers after VCF~4.2 breakend normalization, matching the counts in Table~\ref{tab:sv_summary}. In panel~(A), \texttt{DELLY} reports more deletions ($4$ vs.\ $1$), \texttt{Manta} reports more interchromosomal translocations ($5$ vs.\ $2$) and short tandem duplications ($2$ vs.\ $0$), and both tools share the consensus inversion. In panel~(B), \texttt{Manta} uniquely recovers short $50\text{--}100$~bp events ($\log_{10}\text{length} < 2$) through local assembly, whereas both callers detect larger rearrangements above $90$~kb ($\log_{10}\text{length} \ge 5$).
+Figure~\ref{fig:sv_comparison} shows that DELLY finds more deletions, while Manta finds more translocations and also very small events (below 100~bp) thanks to its local assembly. Large events (above 100~kb) are found by both tools.
 
 \clearpage
 \begin{figure}[H]
     \centering
-    \pipelinefigfit{0.98\linewidth}{0.46\textheight}{wally_top1_paired.png}{03_sv_comparison/wally_plots/wally_top1_paired.png}{Paired Wally view of consensus chr1:25.28 Mb somatic inversion.}
-    \caption{Paired \texttt{Wally} view at the left breakpoint of the consensus $126.2$~kb inversion (\texttt{chr1:25,282,643--25,284,643}), comparing tumor \texttt{AD2881} (left) with matched normal \texttt{AD2882} (right).}
+    \pipelinefigfit{0.98\linewidth}{0.46\textheight}{wally_top1_paired.png}{03_sv_comparison/wally_plots/wally_top1_paired.png}{Wally view of the chr1 inversion.}
+    \caption{Wally view of the left breakpoint of the chr1 inversion. Left: tumor, right: normal.}
     \label{fig:wally_inv}
 \end{figure}
 
-In Figure~\ref{fig:wally_inv}, the tumor panel (\texttt{AD2881.recal}, left) shows dark-blue inverted-orientation mate pairs clustering around \texttt{chr1:25,283,650}, while the matched normal panel (\texttt{AD2882.recal}, right) has zero inverted pairs. Both tumor and normal tracks display the same left-to-right coverage ramp (track scales $0\text{--}127$ and $0\text{--}107$), showing that the depth gradient comes from local mappability/GC context rather than a somatic copy-number change, consistent with a balanced inversion.
+In the tumor (left), several read pairs with an inverted orientation (dark blue) are visible at the breakpoint, and there are none in the normal (right). The coverage changes in the same way in both samples, so it is not a copy-number change, which fits with a balanced inversion.
 
 \begin{figure}[H]
     \centering
-    \pipelinefigfit{0.98\linewidth}{0.35\textheight}{wally_top2_paired.png}{03_sv_comparison/wally_plots/wally_top2_paired.png}{Paired Wally view of chr12:16.75 Mb translocation breakpoint.}
-    \caption{Paired \texttt{Wally} view across the \texttt{chr12:16,754,820} translocation junction (\texttt{MantaBND:82705}, joining \texttt{chr12p12.3} to \texttt{chr8:49,041,532}), with tumor \texttt{AD2881} (left) and normal \texttt{AD2882} (right).}
+    \pipelinefigfit{0.98\linewidth}{0.35\textheight}{wally_top2_paired.png}{03_sv_comparison/wally_plots/wally_top2_paired.png}{Wally view of the chr12/chr8 translocation.}
+    \caption{Wally view of the chr12/chr8 translocation breakpoint. Left: tumor, right: normal.}
     \label{fig:wally_bnd}
 \end{figure}
 
-Figure~\ref{fig:wally_bnd} shows the read alignment for the translocation \topSvTwoLocus\ (\topSvTwoSupport). In \texttt{AD2881.recal} (left), interchromosomal mate reads mapping to \texttt{chr8} and soft-clipped split reads align at \texttt{16,754,820~bp} (at the \emph{LMO3} locus), where tumor coverage increases on the right side of the breakpoint (track scale $0\text{--}73$ in tumor vs.\ $0\text{--}58$ in normal). No clipped junction or coverage change is visible in \texttt{AD2882.recal} (right), confirming an unbalanced somatic translocation.
+In the tumor, reads with their mate on chr8 (purple) and clipped reads stop exactly at the breakpoint, and the coverage goes up on the right side. Nothing similar is visible in the normal. As shown in Step~4, this breakpoint is also the start of an amplified region on chr12.
 
 \clearpage
 \begin{figure}[H]
     \centering
-    {\small\textbf{(a) True somatic $95.6$~kb deletion (\texttt{chr1q42.13}): Tumor \texttt{AD2881} vs.\ Normal \texttt{AD2882}}}\\[0.15cm]
-    \pipelinefigfit{0.95\linewidth}{0.40\textheight}{wally_del_true_paired.png}{03_sv_comparison/wally_plots/wally_del_true_paired.png}{True somatic 95.6 kb deletion on chr1:227.89 Mb.}\\[0.35cm]
-    {\small\textbf{(b) Germline $326$~bp deletion (\texttt{chr18q23}): Tumor \texttt{AD2881} vs.\ Normal \texttt{AD2882}}}\\[0.15cm]
-    \pipelinefigfit{0.95\linewidth}{0.26\textheight}{wally_del_germline_paired.png}{03_sv_comparison/wally_plots/wally_del_germline_paired.png}{Germline 326 bp deletion on chr18:75.86 Mb.}
-    \caption{Visual quality control in \texttt{Wally} comparing (a)~a genuine somatic \emph{WNT9A} deletion dropped by \texttt{Manta}'s \texttt{MaxDepth} filter and (b)~a germline deletion that passed \texttt{DELLY}'s somatic filter.}
+    {\small\textbf{(a) Somatic deletion on chr1}}\\[0.15cm]
+    \pipelinefigfit{0.95\linewidth}{0.40\textheight}{wally_del_true_paired.png}{03_sv_comparison/wally_plots/wally_del_true_paired.png}{Somatic deletion on chr1.}\\[0.35cm]
+    {\small\textbf{(b) Germline deletion on chr18}}\\[0.15cm]
+    \pipelinefigfit{0.95\linewidth}{0.26\textheight}{wally_del_germline_paired.png}{03_sv_comparison/wally_plots/wally_del_germline_paired.png}{Germline deletion on chr18.}
+    \caption{Wally views of (a) a real somatic deletion removed by Manta and (b) a germline deletion kept by DELLY. Left: tumor, right: normal.}
     \label{fig:wally_qc_contrast}
 \end{figure}
 
-Figure~\ref{fig:wally_qc_contrast} illustrates why automated SV calls need read-level checking on paired BAMs. In panel~(a), red deletion-spanning pairs and clipped split reads at \texttt{chr1:227.89~Mb} appear only in \texttt{AD2881} (left) and are absent in \texttt{AD2882} (right), confirming that \texttt{Manta}'s \texttt{MaxDepth} cutoff discarded a real somatic deletion (whereas on the $>200\times$ pericentromeric \texttt{chr21/chr22} candidate, \texttt{MaxDepth} appropriately removed repetitive mapping noise). In panel~(b), \texttt{DELLY}'s $326$~bp deletion call at \texttt{chr18:75.86~Mb} displays the same read drop and split-read boundary in both \texttt{AD2881} (left) and \texttt{AD2882} (right; normal track scale $0\text{--}55$), confirming that it is a germline variant retained only because few alternate reads were sampled in the normal BAM.
+In (a), the deletion reads (red) are only present in the tumor, so this deletion is real and was wrongly removed by the depth filter of Manta. The deleted region contains the gene \emph{WNT9A}. In (b), the same gap is visible in both tumor and normal, so this is a germline deletion that DELLY kept because only a few reads supported it in the normal. These two cases show that SV calls should always be checked visually.
 
 \clearpage
-\section{Tumor Purity, Ploidy, and Allele-Specific CNVs (FACETS)}
+\section{Tumor Purity, Ploidy, and Copy Number (FACETS)}
 
 \subsection{Methodology}
 
-We analyzed the paired SNP allele-count pileup (\texttt{AD2881\_\_AD2882.snp\_pileup.gz}, \texttt{hg38}, minimum normal depth $\ge 35$) with a two-pass \texttt{FACETS} workflow \cite{Shen2016, FacetsSuite}. Pass~1 ran broad segmentation ($c_{\text{val}} = 1000$) on $\text{Log}_2\text{R}$ and $\text{logOR}$ to estimate global tumor purity ($p$), ploidy ($\psi$), and the diploid depth baseline ($\text{dipLogR}$). Pass~2 ran finer segmentation ($c_{\text{val}} = 500$) anchored to Pass~1 $\text{dipLogR}$ to resolve smaller allele-specific copy-number segments.
+FACETS \cite{Shen2016, FacetsSuite} combines the read depth ratio and the allele balance at heterozygous SNPs to estimate purity, ploidy and allele-specific copy numbers. We ran it in two passes: a coarse one to estimate purity and ploidy, and a finer one to detect smaller segments. Only SNPs with at least 35 reads in the normal were used.
 
 \subsection{Results}
 
-\texttt{FACETS} estimated a tumor purity of $p = \facetsPurity$ ($30\%$ tumor DNA and $70\%$ normal cells) and a near-diploid ploidy of $\psi = \facetsPloidy$ ($\text{dipLogR} = \facetsDipLogR$, no QC warning flags; Table~\ref{tab:facets_summary}). Across the $2,808.4$~Mb segmented autosomal genome (\texttt{chr1--22}), \facetsFga\ is altered ($260.0$~Mb of $3\text{--}4$~copy gains, $22.8$~Mb assigned to $5$~copies, $0.75$~Mb of hemizygous LOH, and $4.8$~kb of homozygous deletion vs.\ $2,524.8$~Mb balanced diploid). Autosomal LOH totals $0.75 / 2,808.4 = 0.027\%$ (rounded to \facetsFracLoh\ in Table~\ref{tab:facets_summary}), consisting of a $0.62$~Mb segment on \texttt{chr14q11.2} ($99$ heterozygous SNPs) and a $0.12$~Mb pericentromeric segment on \texttt{chr21p11.2} ($0$ heterozygous SNPs), with $0.0$~Mb of copy-neutral LOH.
+FACETS estimated a low purity of \facetsPurity, meaning that about 70\% of the sample is normal tissue, and a near-diploid ploidy of \facetsPloidy\ (Table~\ref{tab:facets_summary}). About \facetsFga\ of the autosomes are altered, almost only by gains. Loss of heterozygosity is very rare (\facetsFracLoh).
 
 \begin{table}[H]
     \centering
     \small
     \begin{tabular}{ll}
         \toprule
-        \textbf{FACETS Metric} & \textbf{Value (\texttt{AD2881} vs.\ \texttt{AD2882})} \\
+        \textbf{Metric} & \textbf{Value} \\
         \midrule
-        Estimated tumor purity ($p$) & \facetsPurity \\
-        Estimated tumor ploidy ($\psi$) & \facetsPloidy \\
-        Diploid baseline ($\text{dipLogR}$) & \facetsDipLogR \\
-        Segmented regions (Pass~1 $c_{\text{val}}=1000$ / Pass~2 $c_{\text{val}}=500$) & \facetsSegsPurity\ / \facetsSegsHisens \\
-        Autosomal fraction of genome altered (FGA, \texttt{chr1--22}) & \facetsFga\ ($283.6$ / $2,808.4$~Mb) \\
-        Autosomal fraction with LOH (\texttt{chr1--22}) & \facetsFracLoh\ ($0.75$~Mb: $0.62$~Mb \texttt{chr14q} + $0.12$~Mb \texttt{chr21p}) \\
-        Model QC flags & \facetsFlags \\
+        Tumor purity & \facetsPurity \\
+        Tumor ploidy & \facetsPloidy \\
+        Number of segments (pass 1 / pass 2) & \facetsSegsPurity\ / \facetsSegsHisens \\
+        Fraction of autosomes altered & \facetsFga \\
+        Fraction of autosomes with LOH & \facetsFracLoh \\
+        QC flags & \facetsFlags \\
         \bottomrule
     \end{tabular}
-    \caption{Global purity, ploidy, and autosomal CNV summary from two-pass \texttt{FACETS}.}
+    \caption{Main FACETS results.}
     \label{tab:facets_summary}
 \end{table}
 
 \begin{landscape}
 \begin{figure}[H]
     \centering
-    \pipelinefigfit{0.94\linewidth}{15cm}{AD2881__AD2882.facets_genome_hisens.png}{04_facets/AD2881__AD2882.facets_genome_hisens.png}{Genome-wide high-sensitivity FACETS profile.}
-    \caption{Genome-wide high-sensitivity \texttt{FACETS} profile ($c_{\text{val}} = 500$, $p = 0.30$, $\psi = 2.14$). Tracks from top to bottom show read-depth log-ratio, B-allele log-odds-ratio, integer total (black) and minor (red) copy numbers, and cellular fraction (\texttt{cf-em}).}
+    \pipelinefigfit{0.94\linewidth}{15cm}{AD2881__AD2882.facets_genome_hisens.png}{04_facets/AD2881__AD2882.facets_genome_hisens.png}{Genome-wide FACETS profile.}
+    \caption{Genome-wide FACETS profile. From top to bottom: depth log-ratio, allele log-odds ratio, copy number (black: total, red: minor allele) and cellular fraction.}
     \label{fig:facets_genome}
 \end{figure}
 \end{landscape}
 
-Figure~\ref{fig:facets_genome} shows the four genome-wide \texttt{FACETS} tracks across chromosomes \texttt{1--X}. Because $70\%$ of the sample DNA comes from normal diploid cells, raw $\text{log-ratio}$ (top track) and $\text{log-odds-ratio}$ (second track) deflections stay small, yet the joint EM fit (third track) identifies recurrent squamous-cell copy-number changes: single-copy gains ($\text{tcn}=3, \text{lcn}=1$) on \texttt{chr3q} ($61.2$~Mb), \texttt{chr5p} ($50.1$~Mb), \texttt{chr8q21--q24} ($60.5$~Mb), and \texttt{chr12p} ($18.8$~Mb), a balanced 4-copy gain ($\text{tcn}=4, \text{lcn}=2$) on \texttt{chr8q11--q21} ($37.5$~Mb), and the $0.62$~Mb hemizygous deletion ($\text{tcn}=1, \text{lcn}=0$) on \texttt{chr14q11.2}. Three segments are fitted at $\text{tcn}=5, \text{lcn}=1$ ($22.8$~Mb total): two focal amplifications on \texttt{chr12p12.3} (\texttt{16.73--18.65~Mb}, $1.92$~Mb, $\text{cnlr} = +0.44$) and \texttt{chr8p21.2} ($1.63$~Mb), and a $19.3$~Mb arm-scale segment across \texttt{chr17p13.2--p11.2} (\texttt{2.89--22.18~Mb}) estimated at low cellular fraction ($\text{cf.em} = 0.11$, $\text{cnlr} = +0.06$). The left boundary of the \texttt{chr12p12.3} amplicon (\texttt{16.73~Mb}) and the \texttt{chr8q11} gain match the \texttt{chr12/chr8} translocation in Figure~\ref{fig:wally_bnd}. Biologically, these intervals overlap canonical head-and-neck squamous cell carcinoma driver loci \cite{TCGA2015HNSC}, including \emph{PIK3CA}, \emph{SOX2}, and \emph{TP63} on \texttt{chr3q}, \emph{TERT} on \texttt{chr5p}, \emph{MYC} on \texttt{chr8q}, \emph{LMO3} and \emph{PIK3C2G} inside the \texttt{chr12p12.3} amplicon, and \emph{TP53} on \texttt{chr17p} (where the shallow $+0.06$ log-ratio is unexpected given typical \texttt{17p} LOH in HNSCC and likely reflects subclonal allelic imbalance or EM overfitting at low purity).
+Because of the low purity, the signal in the first two tracks of Figure~\ref{fig:facets_genome} is weak, but FACETS still finds clear changes. The main ones are one-copy gains of 3q, 5p and 8q, and a gain of 12p. These gains are typical of head and neck cancer and contain known cancer genes such as \emph{PIK3CA} and \emph{SOX2} (3q), \emph{TERT} (5p) and \emph{MYC} (8q) \cite{TCGA2015HNSC}. There is also a small amplification of about 2~Mb on chr12p12 (5 copies), which starts exactly at the chr12/chr8 translocation seen in Figure~\ref{fig:wally_bnd}. FACETS also called 5 copies on a large part of 17p, but the signal there is very weak and the cellular fraction is low, so we do not trust this call much.
 
 \begin{figure}[H]
     \centering
-    \pipelinefig[0.98\linewidth]{AD2881__AD2882.facets_spider_diagnostic.png}{04_facets/AD2881__AD2882.facets_spider_diagnostic.png}{LogR vs logOR spider diagnostic plot with zoomed panel.}
-    \caption{\texttt{FACETS} $\text{Log}_2\text{R} - \text{dipLogR}$ vs.\ $|\text{logOR}|$ diagnostic spider plot across the full theoretical surface (A) and zoomed around the origin with expected clonal positions at $p = 0.30$ marked as diamonds (B).}
+    \pipelinefig[0.98\linewidth]{AD2881__AD2882.facets_spider_diagnostic.png}{04_facets/AD2881__AD2882.facets_spider_diagnostic.png}{FACETS diagnostic plot.}
+    \caption{FACETS diagnostic plot. Each dot is a segment and each line shows the expected position of a copy-number state. (B) is a zoom around the origin.}
     \label{fig:facets_spider}
 \end{figure}
 
-Figure~\ref{fig:facets_spider} checks the purity and ploidy fit on the $\text{Log}_2\text{R}$--$|\text{logOR}|$ diagnostic surface. Because $70\%$ normal dilution compresses all segments toward $(0, 0)$ on the full range (panel~A), panel~(B) zooms into $[-0.45, 0.62] \times [0, 0.85]$. Diploid chromosomes sit centered on $(0, 0)$ at $\text{dipLogR} = -0.029$, the clonal gains on \texttt{chr3q}, \texttt{chr5p}, and \texttt{chr8q} align along the \texttt{3-1} curve, \texttt{chr8q11} lies near the balanced \texttt{4-2} line ($|\text{logOR}| \approx 0$), and the focal \texttt{chr12p12.3} amplicon sits near the $p = 0.30$ diamond on the \texttt{5-1} curve, while \texttt{chr17p} stays close to the origin consistent with $\text{cf.em} = 0.11$. This placement without intermediate clusters supports the near-diploid ($\psi = 2.14$) baseline over a genome-doubled ($4N$) solution.
+In Figure~\ref{fig:facets_spider}, most segments are close to the origin because of the low purity, so we added a zoom (B). Normal segments sit at the origin, the gains follow the 3-1 and 4-2 lines, and the chr12 amplification follows the 5-1 line. No group of segments falls between the lines, which supports the near-diploid solution.
 
 \begin{figure}[H]
     \centering
-    \pipelinefig[0.84\linewidth]{AD2881__AD2882.facets_cn_state_summary.png}{04_facets/AD2881__AD2882.facets_cn_state_summary.png}{Autosomal genomic span by allele-specific CN state.}
-    \caption{Autosomal genomic span (Mb across \texttt{chr1--22}) assigned to each allele-specific copy-number state in Pass~2.}
+    \pipelinefig[0.84\linewidth]{AD2881__AD2882.facets_cn_state_summary.png}{04_facets/AD2881__AD2882.facets_cn_state_summary.png}{Autosome size per copy-number state.}
+    \caption{Size of the autosomes in each copy-number state.}
     \label{fig:facets_cn_span}
 \end{figure}
 
-Figure~\ref{fig:facets_cn_span} summarizes autosomal megabases per copy-number state, showing that autosomal alterations consist almost entirely of gains ($260.0$~Mb) and amplifications ($22.8$~Mb), with $0.75$~Mb of hemizygous LOH and $4.8$~kb of homozygous deletion. Restricting this summary to autosomes (\texttt{chr1--22}) avoids two sex-chromosome artifacts on \texttt{chrX}: a $1.09$~Mb terminal \texttt{chrXq28} $\text{tcn}=1$ segment (which otherwise raises raw whole-genome LOH from $0.75$~Mb to $1.83$~Mb) and a $151.8$~Mb non-PAR \texttt{HOMDEL} call ($\text{tcn}=0, \text{cnlr} = -0.34$). In a male (\texttt{XY}) tumor-normal pair, both tissues have one copy of \texttt{chrX} ($1/1 = 1$, expected $\text{cnlr} \approx 0$), and unfiltered BAM coverage from \texttt{DELLY} confirms balanced \texttt{chrX} depth ($0.49\times$ autosomes in tumor vs.\ $0.48\times$ in normal, ratio $1.02$), ruling out somatic \texttt{chrX} loss. Instead, \texttt{FACETS}'s normal-depth cutoff ($\texttt{ndepth} \ge 35$) keeps $1,186$~SNPs/Mb on diploid \texttt{PAR1} ($\text{cnlr} = -0.06, \text{tcn}=2$) but only $39$~SNPs/Mb on haploid non-PAR \texttt{chrX} ($\sim 22\text{--}24\times$ mean depth), selecting loci where normal coverage fluctuated upward to $\ge 35$ while unfiltered tumor coverage regressed toward its $\sim 24\times$ mean, producing an artificial negative log-ratio ($\text{cnlr} = -0.34$).
+Figure~\ref{fig:facets_cn_span} shows that most of the genome is diploid, about 260~Mb is gained and about 23~Mb is amplified. We only show the autosomes because chrX gave a strange result: FACETS called the whole chrX as a homozygous deletion. The patient is male, so tumor and normal both have one X and their ratio should stay normal. The raw coverage indeed shows the same chrX depth in tumor and normal. The problem comes from the 35-read filter in the normal. With only one X, the normal coverage is around 23x, so only the few SNPs where the normal had a higher coverage by chance were kept. At these positions the tumor looks lower than the normal, which creates a false deletion.
 
 \clearpage
 \section{Tumor Heterogeneity and Clonality (Bonus)}
 
 \subsection{Methodology}
 
-We analyzed somatic SNVs from \texttt{AD2881.PASS.vcf.gz}, the pre-filtered \texttt{PASS} paired somatic SNV callset provided upstream from the earlier somatic variant-calling and VEP annotation module of the course. Autosomal biallelic \texttt{PASS} SNVs were filtered for tumor depth $\ge 20$ and alternate count $\ge 3$, and intersected with overlapping \texttt{FACETS} Pass~2 major and minor copy numbers ($\text{tcn} \ge 1$). We ran \texttt{PyClone-VI} \cite{Gillis2020} (beta-binomial density, maximum $10$ clusters, $50$ random restarts) using \texttt{FACETS} purity ($p = \facetsPurity$), and computed unclamped analytical Cancer Cell Fractions ($\text{CCF}$) from maximum-likelihood allele multiplicity $m \in \{1, \dots, \text{major\_cn}\}$:
+For this bonus step, we used the somatic SNVs provided by the course (\texttt{AD2881.PASS.vcf.gz}, from the earlier variant calling module). We kept SNVs with at least 20 reads and 3 alternate reads, and added the FACETS copy number at each position. We then ran PyClone-VI \cite{Gillis2020} with the FACETS purity. We also computed the cancer cell fraction (CCF) of each mutation ourselves:
 \begin{equation}
-    \mathrm{CCF} = \frac{\mathrm{VAF}}{p} \cdot \frac{p \cdot \mathrm{CN}_t + 2(1 - p)}{m}.
+    \mathrm{CCF} = \frac{\mathrm{VAF}}{p} \cdot \frac{p \cdot \mathrm{CN}_t + 2(1 - p)}{m},
     \label{eq:ccf}
 \end{equation}
+where $p$ is the purity, $\mathrm{CN}_t$ the tumor copy number and $m$ the number of mutated copies.
 
 \subsection{Results}
 
-Intersection with \texttt{FACETS} segments retained \clonalityNumSnvs\ autosomal SNVs (median raw $\text{VAF} = 0.1143$). \texttt{PyClone-VI} assigned all \clonalityTrunkSnvs\ mutations to \clonalityNumClusters\ single cluster at cellular prevalence $\text{CP} = \clonalityTrunkCcf$ (median analytical $\text{CCF} = 0.7619$; Table~\ref{tab:clonality_summary}).
+After filtering, \clonalityNumSnvs\ SNVs were kept. PyClone-VI put all of them in \clonalityNumClusters\ single cluster with a cellular prevalence of \clonalityTrunkCcf\ (Table~\ref{tab:clonality_summary}).
 
 \begin{table}[H]
     \centering
     \small
-    \begin{tabularx}{0.92\linewidth}{lX}
+    \begin{tabular}{ll}
         \toprule
-        \textbf{Clonality Metric} & \textbf{Result (\texttt{AD2881})} \\
+        \textbf{Metric} & \textbf{Value} \\
         \midrule
-        Input SNV source & Upstream paired somatic callset (\texttt{AD2881.PASS.vcf.gz}) \\
-        Clustering method & \clonalityMethod\ (beta-binomial, 50 restarts) \\
-        Filtered autosomal SNVs analyzed & \clonalityNumSnvs\ ($\text{depth} \ge 20$, $\text{alt} \ge 3$) \\
-        Inferred clusters & \clonalityNumClusters \\
-        Dominant cluster prevalence (median raw VAF) & $\text{CP} = \clonalityTrunkCcf$ ($\text{VAF} = 0.1143$) \\
-        Inferred clonal structure & \clonalityPhylogenyNote \\
+        SNVs used (depth $\ge 20$, alt $\ge 3$) & \clonalityNumSnvs \\
+        Number of clusters & \clonalityNumClusters \\
+        Cluster prevalence & \clonalityTrunkCcf \\
         \bottomrule
-    \end{tabularx}
-    \caption{Clonal clustering summary for primary tongue tumor \texttt{AD2881}.}
+    \end{tabular}
+    \caption{PyClone-VI results for AD2881.}
     \label{tab:clonality_summary}
 \end{table}
 
 \begin{landscape}
 \begin{figure}[H]
     \centering
-    \pipelinefigfit{0.97\linewidth}{13.5cm}{AD2881__AD2882.clonality_overview.png}{05_clonality/AD2881__AD2882.clonality_overview.png}{3-panel clonality overview.}
-    \caption{Clonal analysis of \texttt{AD2881} across $2,255$ autosomal SNVs: (A)~raw VAF distribution by local copy-number state, (B)~unclamped VAF-to-CCF transformation accounting for purity and allele multiplicity $m$, and (C)~unclamped analytical CCF histogram and kernel density estimate with the \texttt{PyClone-VI} cluster center ($\text{CP} = 0.76$).}
+    \pipelinefigfit{0.97\linewidth}{13.5cm}{AD2881__AD2882.clonality_overview.png}{05_clonality/AD2881__AD2882.clonality_overview.png}{Clonality overview.}
+    \caption{Clonality of AD2881: (A) raw VAF per copy-number state, (B) VAF against CCF, (C) distribution of the CCF with the PyClone-VI cluster.}
     \label{fig:clonality_overview}
 \end{figure}
 \end{landscape}
 
-Figure~\ref{fig:clonality_overview} shows the step from raw VAFs to copy-number-corrected Cancer Cell Fractions across the $2,255$ autosomal SNVs. In panel~(A), raw VAFs in balanced diploid ($2/1$, $n = 1,863$) regions have a median of $0.114$, slightly below the clonal heterozygous expectation $p/2 = 0.15$, while gained regions ($3+$ copies, $n = 391$) reach VAFs up to $0.42$ for mutations acquired prior to chromosomal gain ($m \ge 2$). In panel~(B), plotted on an unclamped $\text{CCF} \in [0, 2.0]$ scale, dividing by multiplicity $m$ aligns the amplified orange variants ($m \ge 2$) with the single-copy blue variants ($m = 1$) instead of creating an artificial second cluster. In panel~(C), the unclamped CCF distribution forms one unimodal peak centered at $\text{CP} = 0.76$, with a smooth right tail above $1.0$ from binomial count noise at $\sim 45\times$ depth. At $\sim 45\times$ coverage, requiring $\text{alt} \ge 3$ left-truncates the VAF distribution (biasing observed median VAF upward and hiding minor subclones with $\text{CCF} < 0.4$); observing a median diploid VAF of $0.114$ despite left-truncation indicates that effective SNV-implied purity is closer to $2 \times 0.114 \approx 20\text{--}23\%$ than to \texttt{FACETS}'s $30\%$ estimate, shifting the clonal trunk center to $0.228 / 0.30 \approx 0.76$.
+In Figure~\ref{fig:clonality_overview}A, the median VAF in diploid regions is 0.11, a bit lower than the 0.15 expected for clonal mutations at 30\% purity. Some mutations in gained regions have a higher VAF because they are present on more than one copy. In (B), correcting for the number of copies puts these mutations back in the same range as the others. In (C), the CCF shows a single peak around 0.76.
+
+We think this cluster is the clonal trunk, and that the value of 0.76 instead of 1 means that the true purity is a bit lower than the FACETS estimate, closer to 23\%. With about 45x coverage and such a low purity, clonal mutations only have around 5 alternate reads, so smaller subclones would not be detectable.

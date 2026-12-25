@@ -3,26 +3,25 @@
 
 \section{Background}
 
-Healthy human somatic cells are diploid ($2N = 46$) \cite{Tjio1956}, whereas tumor cells frequently accumulate chromosomal rearrangements and copy-number alterations during cancer development \cite{Albertson2003}. Somatic genome changes larger than point mutations and short indels fall into two main categories:
+Normal human cells have two copies of each chromosome \cite{Tjio1956}. Cancer cells often lose this balance and accumulate large genomic changes \cite{Albertson2003}. In this project we focus on two types of changes:
 \begin{itemize}
-    \item \textbf{Structural variants (SVs)} are rearrangements of at least $50$~bp, including deletions (\texttt{DEL}), tandem duplications (\texttt{DUP}), inversions (\texttt{INV}), insertions (\texttt{INS}), and interchromosomal translocations or breakends (\texttt{BND}) \cite{Baker2012}. In short-read whole-genome sequencing (WGS), SVs are detected from discordant read pairs (abnormal insert size or read orientation) and split reads aligned across two genomic coordinates \cite{Rausch2012, Chen2016}.
-    \item \textbf{Copy-number variants (CNVs)} change segment dosage from kilobases up to chromosome arms. In paired tumor-normal sequencing, CNVs are inferred from two signals: the tumor/normal read-depth log-ratio ($\text{Log}_2\text{R}$) and the B-allele frequency ($\text{BAF}$ or allelic log-odds ratio $\text{logOR}$) at germline heterozygous SNPs \cite{Shen2016}.
+    \item \textbf{Structural variants (SVs)} are rearrangements larger than 50~bp, such as deletions, duplications, inversions or translocations \cite{Baker2012}. With short reads, they are detected from read pairs that map with an unexpected distance or orientation, and from reads that are split across the breakpoint \cite{Rausch2012, Chen2016}.
+    \item \textbf{Copy-number variants (CNVs)} are gains or losses of larger regions. They are detected from the read depth ratio between tumor and normal, and from the allele balance at heterozygous SNPs \cite{Shen2016}.
 \end{itemize}
 
-Interpreting bulk tumor WGS requires accounting for three main parameters. First, \textbf{tumor ploidy} ($\psi$) defines the average chromosome baseline; mistaking a tetraploid ($4N$) tumor for diploid ($2N$) shifts all downstream copy-number calls. Second, \textbf{tumor purity} ($p$, the fraction of tumor cells in the biopsy) accounts for normal stromal and immune cells \cite{Lan2015}, which compress $\text{Log}_2\text{R}$ toward $0$ and pull $\text{BAF}$ toward $0.5$. Combining read depth with allelic imbalance is also required to identify copy-neutral loss of heterozygosity (CN-LOH, genotype $AA$ or $BB$), where total copy number remains $2$ ($\text{Log}_2\text{R} \approx 0$). Third, \textbf{intratumoral heterogeneity} arises when distinct clonal populations coexist \cite{Caldas2012, Yates2012}; raw mutation variant allele frequencies ($\text{VAF}$) must be adjusted for purity and local copy number to estimate the Cancer Cell Fraction ($\text{CCF}$) of each mutation \cite{Gillis2020}.
+A tumor biopsy is never pure: it always contains normal cells such as stroma and immune cells, which dilute the tumor signal \cite{Lan2015}. To interpret the data correctly, we need to estimate the tumor purity (fraction of tumor cells) and the ploidy (average number of chromosome copies). A tumor can also be made of several subclones \cite{Caldas2012, Yates2012}, which can be studied by correcting the allele frequency of each mutation for purity and copy number \cite{Gillis2020}.
 
 \section{Dataset and Goals}
 
-We analyze paired recalibrated WGS BAM alignments (\texttt{GRCh38}, \texttt{Homo\_sapiens\_assembly38.fasta}) from an early-stage (\texttt{T2N0M0}) male tongue squamous cell carcinoma patient (ENA study \texttt{ERP147586}) \cite{ERP147586}:
-\begin{itemize}
-    \item \textbf{\texttt{AD2881}}: primary tongue tumor tissue.
-    \item \textbf{\texttt{AD2882}}: matched adjacent normal tongue tissue.
-\end{itemize}
+We use paired whole-genome sequencing data aligned to GRCh38 from a patient with an early-stage tongue squamous cell carcinoma \cite{ERP147586}. AD2881 is the tumor sample and AD2882 is the matched normal tissue. The analysis is done in five steps:
+\begin{enumerate}
+    \item SV calling with DELLY,
+    \item SV calling with Manta,
+    \item comparison of both callers and visual check with Wally,
+    \item purity, ploidy and CNV estimation with FACETS,
+    \item clonality analysis with PyClone-VI (bonus).
+\end{enumerate}
 
-The analysis proceeds in five steps: (1)~somatic SV calling with \texttt{DELLY}, (2)~somatic SV calling with \texttt{Manta}, (3)~caller comparison and read-level breakpoint inspection with \texttt{Wally} and \texttt{IGV}, (4)~purity, ploidy, and allele-specific CNV estimation with \texttt{FACETS}, and (5)~clonal structure inference with \texttt{PyClone-VI} (bonus step).
+\section{Code and Versioning}
 
-\section{Execution and Code Versioning}
-
-\begin{sloppypar}
-All computations were run on the University of Bern IBU SLURM cluster (\texttt{pibu\_el8} partition) using \texttt{Apptainer} containers (\texttt{DELLY v2.8.2}, \texttt{Manta 1.6.0}, \texttt{Wally v0.9.2}, \texttt{FACETS 0.6.0} / \texttt{facetsSuite 1.0} on \texttt{R 3.6.1}, \texttt{SAMtools 1.19}, \texttt{BCFtools 1.20} \cite{Danecek2021}, and \texttt{PyClone-VI 0.1.6}). All pipeline configuration files, SLURM submission scripts, and R/Python analysis scripts are documented on GitHub \cite{GitHub}: \url{https://github.com/aoiram/2627-UNIBE-CANCER-GENOMICS-SOMATIC_CHANGE}.
-\end{sloppypar}
+All jobs were run on the IBU cluster of the University of Bern using Apptainer containers. The scripts, the configuration file and the instructions to rerun the pipeline are available on GitHub \cite{GitHub}: \url{https://github.com/aoiram/2627-UNIBE-CANCER-GENOMICS-SOMATIC_CHANGE}.
