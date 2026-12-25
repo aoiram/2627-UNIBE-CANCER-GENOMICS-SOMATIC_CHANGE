@@ -172,10 +172,11 @@ write.table(cluster_summary, file.path(out_dir, paste0(pair_id, ".clonality_clus
 
 print(cluster_summary)
 
-# 3-panel clonality figure (Panel A: Raw VAF by CN state; Panel B: VAF vs CCF transformation; Panel C: CCF density & clusters)
+# 3-panel clonality figure (Panel A: Raw VAF by CN state; Panel B: VAF vs unclamped CCF; Panel C: unclamped CCF density)
 draw_clonality_figure <- function() {
-    par(mfrow = c(1, 3), mar = c(5, 4.5, 3.8, 1.5))
+    par(mfrow = c(1, 3), mar = c(7.2, 4.8, 3.8, 1.5))
     palette_cl <- c("#1B365D", "#008080", "#E06D53", "#8E44AD", "#D4AC0D", "#2E86C1", "#7F8C8D")
+    ccf_xmax <- 2.0
 
     # Panel A: Raw VAF distribution across CN states
     cn_groups <- ifelse(merged$tcn == 2 & merged$minor_cn == 1, "Diploid (2/1)",
@@ -184,36 +185,37 @@ draw_clonality_figure <- function() {
     cn_factor <- factor(cn_groups, levels = intersect(c("Diploid (2/1)", "CN-LOH (2/0)", "Loss (1/0)", "Gain (3+)"), unique(cn_groups)))
     boxplot(merged$vaf ~ cn_factor, col = c("#AEC6CF", "#FFD1A4", "#F4A6A6", "#B5EAD7")[seq_along(levels(cn_factor))],
             ylim = c(0, 1), ylab = "Raw Variant Allele Frequency (VAF)", xlab = "",
-            las = 2, main = sprintf("A. Raw VAF by CN state (purity=%.2f)", purity))
+            las = 2, main = sprintf("A. Raw VAF by CN state (p = %.2f)", purity))
     abline(h = purity / 2, lty = 2, col = "grey30")
 
-    # Panel B: VAF-to-CCF transformation colored by inferred cluster
+    # Panel B: VAF-to-CCF transformation on shared unclamped [0, 2.0] CCF scale
     cl_cols <- palette_cl[((merged$cluster_id - 1L) %% length(palette_cl)) + 1L]
-    plot(merged$ccf_capped, merged$vaf, pch = 19, cex = 0.8, col = adjustcolor(cl_cols, alpha.f = 0.7),
-         xlim = c(0, 1.05), ylim = c(0, 1.0),
+    plot(merged$ccf_analytical, merged$vaf, pch = 19, cex = 0.75, col = adjustcolor(cl_cols, alpha.f = 0.65),
+         xlim = c(0, ccf_xmax), ylim = c(0, 0.65),
          xlab = "Analytical Cancer Cell Fraction (CCF)", ylab = "Raw VAF",
-         main = "B. VAF-to-CCF transformation")
-    abline(v = 1.0, lty = 2, col = "grey40")
+         main = "B. VAF-to-CCF transformation (unclamped)")
+    abline(v = 1.0, lty = 2, col = "grey50")
     legend("topleft",
            legend = sprintf("C%d (%s, n=%d, CP=%.2f)",
                             cluster_summary$cluster_id, cluster_summary$role,
                             cluster_summary$n_mutations, cluster_summary$mean_cellular_prevalence),
            col = palette_cl[((cluster_summary$cluster_id - 1L) %% length(palette_cl)) + 1L],
-           pch = 19, bty = "n", cex = 0.8)
+           pch = 19, bty = "n", cex = 0.85)
 
-    # Panel C: CCF / Cellular Prevalence distribution with clonal cluster centers
-    brks <- seq(0, 1.4, by = 0.05)
-    x_hist <- pmin(1.4, merged$ccf_analytical)
-    h_obj <- hist(x_hist, breaks = brks, plot = FALSE)
-    d_all <- if (nrow(merged) >= 5) density(x_hist, from = 0, to = 1.35, bw = "nrd0") else NULL
+    # Panel C: Unclamped CCF histogram and KDE on identical [0, 2.0] scale
+    x_raw <- merged$ccf_analytical
+    brks <- seq(0, max(ccf_xmax, ceiling(max(x_raw) * 10) / 10), by = 0.08)
+    h_obj <- hist(x_raw, breaks = brks, plot = FALSE)
+    d_all <- if (nrow(merged) >= 5) density(x_raw, from = 0, to = ccf_xmax, bw = "nrd0") else NULL
     ymax_c <- max(h_obj$density, if (!is.null(d_all)) d_all$y else 0, 1) * 1.15
     plot(h_obj, freq = FALSE, col = "grey88", border = "white",
-         xlim = c(0, 1.35), ylim = c(0, ymax_c),
-         xlab = "Cancer Cell Fraction (CCF)", ylab = "Density",
-         main = sprintf("C. Subclonal architecture (%s)", method_used))
+         xlim = c(0, ccf_xmax), ylim = c(0, ymax_c),
+         xlab = "Analytical Cancer Cell Fraction (CCF)", ylab = "Density",
+         main = sprintf("C. Subclonal CCF density (%s)", method_used))
     if (!is.null(d_all)) {
-        lines(d_all, lwd = 2, col = "grey25")
+        lines(d_all, lwd = 2, col = "grey20")
     }
+    abline(v = 1.0, lwd = 1.2, lty = 3, col = "grey50")
     for (i in seq_len(nrow(cluster_summary))) {
         cp <- cluster_summary$mean_cellular_prevalence[i]
         ccol <- palette_cl[((cluster_summary$cluster_id[i] - 1L) %% length(palette_cl)) + 1L]

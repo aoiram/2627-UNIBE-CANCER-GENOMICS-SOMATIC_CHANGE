@@ -1,10 +1,11 @@
-\documentclass[a4paper,11pt,twoside,openright]{book}
+\documentclass[a4paper,11pt,oneside,openany]{book}
 
 % Compile sequence: pdflatex -> bibtex -> pdflatex -> pdflatex
 
 % +---------------------------------------------------------------+
 % | Language & Flags
 % +---------------------------------------------------------------+
+\usepackage{cmap}
 \usepackage[T1]{fontenc}
 \usepackage[utf8]{inputenc}
 \usepackage[english]{babel}
@@ -37,6 +38,9 @@
 \usepackage{template/template}
 \usepackage{template/style}
 \usepackage{template/macros}
+
+% Map Type 1 math and text glyphs (including lmodern \psi and \ge) to Unicode for PDF copy/paste
+\IfFileExists{glyphtounicode.tex}{\input{glyphtounicode}\pdfgentounicode=1}{}
 
 \hypersetup{
     colorlinks=true,
@@ -91,15 +95,14 @@
     % Table of Contents
     \pagestyle{plain}
     \hypersetup{citecolor=blue, linkcolor=black}
-    \markboth{Table of contents}{}
     \tableofcontents
     \label{endoftoc}
     \clearpage
     \hypersetup{citecolor=blue, linkcolor=blue}
 
     % Main Chapters
-    \mainmatter
     \global\Introfalse
+    \mainmatter
     \pagestyle{plain}
 
     \input{chapters/1_introduction}
@@ -107,7 +110,7 @@
     \input{chapters/3_conclusion}
 
     % Bibliography & Lists
-    \cleardoublepage
+    \clearpage
     \phantomsection
     \addcontentsline{toc}{chapter}{Bibliography}
     \markboth{Bibliography}{Bibliography}
@@ -115,13 +118,13 @@
     \bibliography{biblio}
 
     \hypersetup{citecolor=blue, linkcolor=black}
-    \cleardoublepage
+    \clearpage
     \phantomsection
     \listoffigures
     \addcontentsline{toc}{chapter}{List of figures}
     \markboth{List of figures}{List of figures}
 
-    \cleardoublepage
+    \clearpage
     \phantomsection
     \listoftables
     \addcontentsline{toc}{chapter}{List of tables}

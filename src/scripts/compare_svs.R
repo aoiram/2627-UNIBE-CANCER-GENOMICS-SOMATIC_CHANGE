@@ -403,16 +403,16 @@ draw_comparison_plots <- function() {
     par(mfrow = c(1, 2), mar = c(5, 4.5, 3.5, 1.5))
 
     mat_counts <- rbind(
-        Delly = sub_sum$delly_pass,
+        DELLY = sub_sum$delly_pass,
         Manta = sub_sum$manta_pass,
         Consensus = sub_sum$consensus
     )
     colnames(mat_counts) <- sub_sum$svtype
-    cols <- c("#3B7EA1", "#D95F02", "#1B9E77")
-    ymax <- max(1, max(mat_counts) * 1.2)
+    cols <- c("#2B6CB0", "#D95F02", "#1B9E77")
+    ymax <- max(1, max(mat_counts) * 1.25)
     barplot(mat_counts, beside = TRUE, col = cols, border = NA, ylim = c(0, ymax),
-            ylab = "PASS somatic SV count", xlab = "SV class",
-            main = paste0(pair_id, ": Delly vs Manta"))
+            ylab = "PASS somatic SV count", xlab = "Normalized SV class",
+            main = "A. Normalized PASS somatic SVs by class")
     legend("topright", legend = rownames(mat_counts), fill = cols, bty = "n", cex = 0.9)
 
     lens_d <- delly_df$svlen[!is.na(delly_df$svlen) & delly_df$svlen > 0]
@@ -423,17 +423,17 @@ draw_comparison_plots <- function() {
         if (length(lens_m) > 0) {
             hist(log10(lens_m), breaks = brks, col = rgb(0.85, 0.37, 0.01, 0.45), border = "white",
                  xlab = "log10(SV length in bp)", ylab = "Count",
-                 main = "Intrachromosomal SV size distribution")
+                 main = "B. Intrachromosomal SV size distribution")
             if (length(lens_d) > 0) {
-                hist(log10(lens_d), breaks = brks, col = rgb(0.23, 0.49, 0.63, 0.45), border = "white", add = TRUE)
+                hist(log10(lens_d), breaks = brks, col = rgb(0.17, 0.42, 0.69, 0.45), border = "white", add = TRUE)
             }
         } else {
-            hist(log10(lens_d), breaks = brks, col = rgb(0.23, 0.49, 0.63, 0.55), border = "white",
+            hist(log10(lens_d), breaks = brks, col = rgb(0.17, 0.42, 0.69, 0.55), border = "white",
                  xlab = "log10(SV length in bp)", ylab = "Count",
-                 main = "Intrachromosomal SV size distribution")
+                 main = "B. Intrachromosomal SV size distribution")
         }
-        legend("topright", legend = c("Manta", "Delly"),
-               fill = c(rgb(0.85, 0.37, 0.01, 0.55), rgb(0.23, 0.49, 0.63, 0.55)), bty = "n", cex = 0.9)
+        legend("topright", legend = c("Manta", "DELLY"),
+               fill = c(rgb(0.85, 0.37, 0.01, 0.55), rgb(0.17, 0.42, 0.69, 0.55)), bty = "n", cex = 0.9)
     } else {
         plot.new()
         title(main = "No intrachromosomal SV lengths to plot")

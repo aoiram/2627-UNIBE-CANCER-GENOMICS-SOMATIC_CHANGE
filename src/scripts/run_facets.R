@@ -157,17 +157,18 @@ save_dual("facets_spider_diagnostic", 7, 7, function() {
     title(main = paste0(pair_id, ": LogR vs logOR fit diagnostic"), line = 2.5)
 })
 
-save_dual("facets_cn_state_summary", 8, 5, function() {
+save_dual("facets_cn_state_summary", 9, 5.5, function() {
     state_levels <- c("HOMDEL", "HETLOSS_LOH", "CN_LOH", "DIPLOID", "GAIN", "AMP")
     state_cols <- c("#B2182B", "#EF8A62", "#FDB863", "#D9D9D9", "#67A9CF", "#2166AC")
+    auto_segs <- seg_hisens[seg_hisens$chrom %in% 1:22, , drop = FALSE]
     mb_by_state <- sapply(state_levels, function(st) {
-        sum(as.numeric(seg_hisens$length_bp[seg_hisens$cn_state == st]), na.rm = TRUE) / 1e6
+        sum(as.numeric(auto_segs$length_bp[auto_segs$cn_state == st]), na.rm = TRUE) / 1e6
     })
-    par(mar = c(5, 5, 3.5, 1.5))
+    par(mar = c(7.2, 5, 3.8, 1.5))
     ymax <- max(1, max(mb_by_state) * 1.15)
     bp <- barplot(mb_by_state, names.arg = state_levels, col = state_cols, border = NA,
-                  ylim = c(0, ymax), las = 2, ylab = "Genomic span (Mb)",
-                  main = sprintf("%s: Genome span by allele-specific CN state (FGA=%.1f%%)",
-                                 pair_id, 100 * ifelse(is.na(fga), 0, fga)))
+                  ylim = c(0, ymax), las = 2, ylab = "Autosomal span (Mb)",
+                  main = sprintf("Autosomal genomic span by CN state (chr1-22, FGA = %.1f%%)",
+                                 100 * ifelse(is.na(fga), 0, fga)))
     text(bp, mb_by_state, labels = sprintf("%.1f", mb_by_state), pos = 3, cex = 0.85)
 })

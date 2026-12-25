@@ -227,7 +227,7 @@ def main():
         ):
             c1, p1, c2, p2 = mr["chrom1"], mr["pos1"], mr["chrom2"], mr["pos2"]
             locus = f"{c1}:{p1}-{p2}" if c1 == c2 else f"{c1}:{p1} / {c2}:{p2}"
-            sup = f"Consensus: Delly {dr['tum_alt']} + Manta {mr['tum_alt']} reads (0 normal)"
+            sup = f"Consensus: DELLY {dr['tum_alt']} + Manta {mr['tum_alt']} reads (0 normal)"
             ranked_top.append((locus, mr["svtype"], sup, c1, int(p1)))
 
         singles = []
@@ -236,7 +236,7 @@ def main():
                 singles.append(("Manta", mr))
         for di, dr in enumerate(d_rows):
             if di not in matched_d and int(dr["norm_alt"]) == 0:
-                singles.append(("Delly", dr))
+                singles.append(("DELLY", dr))
         # Prefer split-read-validated precise somatic calls (tum_sr > 0) first, then total tumor read support
         singles.sort(key=lambda x: (0 if int(x[1]["tum_sr"]) > 0 else 1, -int(x[1]["tum_alt"])))
 
@@ -251,7 +251,7 @@ def main():
         for idx, prefix in ((0, "topSvOne"), (1, "topSvTwo")):
             if idx < len(ranked_top):
                 locus, svt, sup, _, _ = ranked_top[idx]
-                macros[f"{prefix}Locus"] = rf"\texttt{{{tex_escape(locus)}}}"
+                macros[f"{prefix}Locus"] = " / ".join(rf"\texttt{{{tex_escape(part)}}}" for part in locus.split(" / "))
                 macros[f"{prefix}Type"] = rf"\texttt{{{tex_escape(svt)}}}"
                 macros[f"{prefix}Support"] = tex_escape(sup)
 
@@ -346,6 +346,15 @@ def main():
         if w_del_germ:
             save_paired_wally(w_del_germ, figs_dir / "wally_del_germline_paired.png")
             copied += 1
+
+    # Re-render vector-clean 300-DPI report figures when inkscape + TSVs are available
+    try:
+        import shutil as _sh
+        if _sh.which("inkscape"):
+            import render_report_figures
+            render_report_figures.render_all(root)
+    except Exception as exc:
+        print("Note: skipped vector figure re-render ({})".format(exc))
 
     # Write report/results_macros.tex
     out_tex = report_dir / "results_macros.tex"
