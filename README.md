@@ -1,5 +1,5 @@
-# UNIBE - Cancer Genomics - Mario Amos - Somatic Structural Variation, CNV, Purity/Ploidy, and Clonality Analysis
-
+# UNIBE - Cancer Genomics - Mario Amos - Somatic Structural Analysis
+## Early-Stage Tongue Cancer (ERP147586)
 Practical pipeline for the **Cancer Genomics** course at the University of Bern (PD Dr. Panagiotis Chouvardas).
 
 ## Context and Purpose
